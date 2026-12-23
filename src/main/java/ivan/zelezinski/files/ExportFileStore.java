@@ -16,6 +16,11 @@ public class ExportFileStore {
 
 	synchronized void put(StoredExportFile file) {
 		evictExpired();
+		StoredExportFile existing = files.get(file.exportJobId());
+		boolean incomingLive = file.storedAt().isAfter(Instant.now().minus(TTL));
+		if (existing != null && incomingLive) {
+			return;
+		}
 		if (!files.containsKey(file.exportJobId()) && files.size() >= MAX_FILES) {
 			throw new ExportStoreFullException();
 		}
@@ -24,7 +29,7 @@ public class ExportFileStore {
 
 	synchronized boolean canStore(String exportJobId) {
 		evictExpired();
-		return files.containsKey(exportJobId) || files.size() < MAX_FILES;
+		return !files.containsKey(exportJobId) && files.size() < MAX_FILES;
 	}
 
 	synchronized Optional<StoredExportFile> find(String exportJobId) {
