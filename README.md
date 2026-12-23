@@ -49,6 +49,10 @@ Kafka topic `ascii.export.results`, JSON value:
 
 The converter then reads the file with Compose-only HTTP:
 
+`GET /health`
+
+Returns 200 when the export Kafka listener is running and has joined its topic assignment. Returns 503 while the listener is stopped or still joining.
+
 `GET /internal/exports/{exportJobId}/file`
 
 The converter must send header `X-Internal-Token` with the same secret as `FILE_MANAGEMENT_INTERNAL_TOKEN`. Missing, blank, or wrong tokens return 401 Problem Details. An unset secret rejects every `/internal/**` request. The GET also requires header `X-Job-Access-Token` with the `accessToken` from the Kafka export job. Missing or wrong job tokens return 404 Problem Details.
