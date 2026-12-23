@@ -23,4 +23,18 @@ class ExportJsonTest {
 		assertEquals(2, job.height());
 	}
 
+	@Test
+	void readsExportJobIdFromTruncatedJson() {
+		assertEquals(
+				"job-1",
+				exportJson.readExportJobId("{\"exportJobId\":\"job-1\",\"ascii\":\"@@\"").orElseThrow());
+	}
+
+	@Test
+	void readsExportJobIdWhenJobFieldsHaveWrongTypes() {
+		assertEquals(
+				"job-1",
+				exportJson.readExportJobId("{\"exportJobId\":\"job-1\",\"width\":\"nope\"}").orElseThrow());
+	}
+
 }
