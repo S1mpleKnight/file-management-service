@@ -11,5 +11,6 @@ public record ExportJob(
 		String algorithm,
 		String format,
 		String fileName,
-		Instant createdAt) {
+		Instant createdAt,
+		String accessToken) {
 }

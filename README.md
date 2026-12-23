@@ -18,7 +18,8 @@ Kafka topic `ascii.export.jobs`. The record must carry header `ascii-export-hmac
   "algorithm": "brightness",
   "format": "png",
   "fileName": "photo-ascii.png",
-  "createdAt": "2026-12-24T00:00:00Z"
+  "createdAt": "2026-12-24T00:00:00Z",
+  "accessToken": "…"
 }
 ```
 
@@ -42,7 +43,7 @@ Internal HTTP:
 
 `GET /internal/exports/{exportJobId}/file`
 
-The converter must send header `X-Internal-Token` with the same secret as `FILE_MANAGEMENT_INTERNAL_TOKEN`. Missing, blank, or wrong tokens return 401 Problem Details. An unset secret rejects every `/internal/**` request.
+The converter must send header `X-Internal-Token` with the same secret as `FILE_MANAGEMENT_INTERNAL_TOKEN`. Missing, blank, or wrong tokens return 401 Problem Details. An unset secret rejects every `/internal/**` request. The GET also requires header `X-Job-Access-Token` with the `accessToken` from the Kafka export job. Missing or wrong job tokens return 404 Problem Details.
 
 Returns image bytes with `Content-Type` and `Content-Disposition: attachment` when the file is ready. Missing or expired files return 404 Problem Details.
 
@@ -50,7 +51,7 @@ Returns image bytes with `Content-Type` and `Content-Disposition: attachment` wh
 
 Removes the stored file if it is present. The converter calls this when its export job expires. Missing ids still return 204. The same `X-Internal-Token` header is required.
 
-Files stay in memory for 15 minutes from the converter job `createdAt`. The service rasterizes one export at a time and keeps at most 32 live files and 128 MiB of stored file bytes. A job that arrives when the store is full is published as `FAILED` with Problem Details status 409 and code `store-full`. A job whose `exportJobId` is already stored is ignored and does not replace the file.
+Files stay in memory for 15 minutes from the converter job `createdAt`. The service rasterizes one export at a time and keeps at most 32 live files and 128 MiB of stored file bytes. A job that arrives when the store is full is published as `FAILED` with Problem Details status 409 and code `store-full`. A job whose `exportJobId` is already stored is ignored and does not replace the file. A job without `accessToken` is published as `FAILED`.
 
 ## Run
 

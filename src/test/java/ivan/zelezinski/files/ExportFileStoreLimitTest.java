@@ -25,21 +25,22 @@ class ExportFileStoreLimitTest {
 			for (int i = 0; i < ExportFileStore.MAX_FILES; i++) {
 				String id = UUID.randomUUID().toString();
 				storedIds.add(id);
-				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", Instant.now()));
+				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", Instant.now(), "token"));
 			}
 			String extraId = UUID.randomUUID().toString();
 			assertThrows(
 					ExportStoreFullException.class,
-					() -> store.put(new StoredExportFile(extraId, new byte[] {1}, "image/png", "sheet.png", Instant.now())));
+					() -> store.put(new StoredExportFile(
+							extraId, new byte[] {1}, "image/png", "sheet.png", Instant.now(), "token")));
 			assertTrue(store.find(storedIds.getFirst()).isPresent());
 			store.remove(storedIds.getFirst());
-			store.put(new StoredExportFile(extraId, new byte[] {1}, "image/png", "sheet.png", Instant.now()));
+			store.put(new StoredExportFile(extraId, new byte[] {1}, "image/png", "sheet.png", Instant.now(), "token"));
 			assertTrue(store.find(extraId).isPresent());
 			store.remove(extraId);
 		} finally {
 			Instant expired = Instant.now().minus(ExportFileStore.TTL).minusSeconds(1);
 			for (String id : storedIds) {
-				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", expired));
+				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", expired, "token"));
 			}
 			store.find(storedIds.getFirst());
 		}
@@ -54,18 +55,19 @@ class ExportFileStoreLimitTest {
 			String secondId = UUID.randomUUID().toString();
 			storedIds.add(firstId);
 			storedIds.add(secondId);
-			store.put(new StoredExportFile(firstId, halfCap, "image/bmp", "sheet.bmp", Instant.now()));
-			store.put(new StoredExportFile(secondId, halfCap, "image/bmp", "sheet.bmp", Instant.now()));
+			store.put(new StoredExportFile(firstId, halfCap, "image/bmp", "sheet.bmp", Instant.now(), "token"));
+			store.put(new StoredExportFile(secondId, halfCap, "image/bmp", "sheet.bmp", Instant.now(), "token"));
 			assertFalse(store.canStore(UUID.randomUUID().toString()));
 			String extraId = UUID.randomUUID().toString();
 			assertThrows(
 					ExportStoreFullException.class,
-					() -> store.put(new StoredExportFile(extraId, new byte[] {1}, "image/png", "sheet.png", Instant.now())));
+					() -> store.put(new StoredExportFile(
+							extraId, new byte[] {1}, "image/png", "sheet.png", Instant.now(), "token")));
 			assertTrue(store.find(firstId).isPresent());
 		} finally {
 			Instant expired = Instant.now().minus(ExportFileStore.TTL).minusSeconds(1);
 			for (String id : storedIds) {
-				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", expired));
+				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", expired, "token"));
 			}
 			store.find(storedIds.getFirst());
 		}

@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class ExportFileApiTest {
 
 	static final String TOKEN = "test-internal-token";
+	static final String ACCESS_TOKEN = "file-access-token";
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -28,7 +29,8 @@ class ExportFileApiTest {
 	void missingExportReturnsProblemDetails() throws Exception {
 		mockMvc.perform(get("/internal/exports/missing-job/file")
 						.header("Accept-Language", "en")
-						.header(InternalTokenInterceptor.HEADER, TOKEN))
+						.header(InternalTokenInterceptor.HEADER, TOKEN)
+						.header(JobAccessTokens.HEADER, ACCESS_TOKEN))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.title").value("Export not found"))
 				.andExpect(jsonPath("$.detail").value("No export file exists for this id, or the file has expired."));
@@ -54,16 +56,19 @@ class ExportFileApiTest {
 
 	@Test
 	void deleteRemovesStoredFile() throws Exception {
-		store.put(new StoredExportFile("job-delete", new byte[] {1, 2, 3}, "image/png", "sheet.png", Instant.now()));
+		store.put(new StoredExportFile(
+				"job-delete", new byte[] {1, 2, 3}, "image/png", "sheet.png", Instant.now(), ACCESS_TOKEN));
 		mockMvc.perform(get("/internal/exports/job-delete/file")
-						.header(InternalTokenInterceptor.HEADER, TOKEN))
+						.header(InternalTokenInterceptor.HEADER, TOKEN)
+						.header(JobAccessTokens.HEADER, ACCESS_TOKEN))
 				.andExpect(status().isOk());
 		mockMvc.perform(delete("/internal/exports/job-delete")
 						.header(InternalTokenInterceptor.HEADER, TOKEN))
 				.andExpect(status().isNoContent());
 		mockMvc.perform(get("/internal/exports/job-delete/file")
 						.header("Accept-Language", "en")
-						.header(InternalTokenInterceptor.HEADER, TOKEN))
+						.header(InternalTokenInterceptor.HEADER, TOKEN)
+						.header(JobAccessTokens.HEADER, ACCESS_TOKEN))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.title").value("Export not found"));
 		mockMvc.perform(delete("/internal/exports/missing-job")
@@ -76,6 +81,29 @@ class ExportFileApiTest {
 		mockMvc.perform(delete("/internal/exports/missing-job").header("Accept-Language", "en"))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.title").value("Unauthorized"));
+	}
+
+	@Test
+	void fileWithoutMatchingAccessTokenReturnsNotFound() throws Exception {
+		String jobId = "token-job";
+		store.put(new StoredExportFile(
+				jobId, new byte[] {1, 2, 3}, "image/png", "sheet.png", Instant.now(), ACCESS_TOKEN));
+
+		mockMvc.perform(get("/internal/exports/" + jobId + "/file")
+						.header("Accept-Language", "en")
+						.header(InternalTokenInterceptor.HEADER, TOKEN))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.title").value("Export not found"));
+		mockMvc.perform(get("/internal/exports/" + jobId + "/file")
+						.header("Accept-Language", "en")
+						.header(InternalTokenInterceptor.HEADER, TOKEN)
+						.header(JobAccessTokens.HEADER, "wrong-token"))
+				.andExpect(status().isNotFound());
+		mockMvc.perform(get("/internal/exports/" + jobId + "/file")
+						.header("Accept-Language", "en")
+						.header(InternalTokenInterceptor.HEADER, TOKEN)
+						.header(JobAccessTokens.HEADER, ACCESS_TOKEN))
+				.andExpect(status().isOk());
 	}
 
 }

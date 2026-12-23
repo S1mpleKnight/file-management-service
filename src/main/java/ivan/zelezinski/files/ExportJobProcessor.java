@@ -86,7 +86,8 @@ public class ExportJobProcessor {
 		byte[] bytes = writer.write(raster, format);
 		String fileName = fileName(job.fileName(), format);
 		Instant storedAt = Optional.ofNullable(job.createdAt()).orElseGet(Instant::now);
-		store.put(new StoredExportFile(job.exportJobId(), bytes, format.mediaType(), fileName, storedAt));
+		store.put(new StoredExportFile(
+				job.exportJobId(), bytes, format.mediaType(), fileName, storedAt, job.accessToken()));
 		publish(new ExportJobResult(
 				job.exportJobId(),
 				ExportStatus.SUCCEEDED.name(),
@@ -97,6 +98,10 @@ public class ExportJobProcessor {
 
 	private static void validate(ExportJob job) {
 		SheetLimits.requireValid(job.ascii(), job.width(), job.height());
+		String accessToken = Optional.ofNullable(job.accessToken()).orElse("");
+		if (accessToken.isBlank()) {
+			throw new InvalidExportJobException("invalid-export-job");
+		}
 	}
 
 	private static boolean expired(Instant createdAt) {

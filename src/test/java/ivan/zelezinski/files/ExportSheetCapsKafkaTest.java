@@ -97,7 +97,8 @@ class ExportSheetCapsKafkaTest {
 			assertEquals(400, ((Number) problem.get("status")).intValue());
 
 			mockMvc.perform(get("/internal/exports/" + jobId + "/file")
-							.header(InternalTokenInterceptor.HEADER, ExportFileApiTest.TOKEN))
+							.header(InternalTokenInterceptor.HEADER, ExportFileApiTest.TOKEN)
+							.header(JobAccessTokens.HEADER, "job-token"))
 					.andExpect(status().isNotFound());
 		}
 	}
@@ -105,7 +106,7 @@ class ExportSheetCapsKafkaTest {
 	private static String sheetJob(int width, int height, String ascii) {
 		String jobId = UUID.randomUUID().toString();
 		return """
-				{"exportJobId":"%s","ascii":"%s","width":%d,"height":%d,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png","createdAt":"%s"}
+				{"exportJobId":"%s","ascii":"%s","width":%d,"height":%d,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png","createdAt":"%s","accessToken":"job-token"}
 				""".formatted(jobId, ascii.replace("\n", "\\n"), width, height, Instant.now());
 	}
 

@@ -16,13 +16,14 @@ class ExportJsonTest {
 	@Test
 	void readsMultilineAsciiJob() {
 		ExportJob job = exportJson.readJob(
-				"{\"exportJobId\":\"job-1\",\"ascii\":\"@@\\n@@\",\"width\":2,\"height\":2,\"background\":\"dark\",\"algorithm\":\"brightness\",\"format\":\"png\",\"fileName\":\"sheet-ascii.png\",\"createdAt\":\"2026-12-24T00:00:00Z\"}");
+				"{\"exportJobId\":\"job-1\",\"ascii\":\"@@\\n@@\",\"width\":2,\"height\":2,\"background\":\"dark\",\"algorithm\":\"brightness\",\"format\":\"png\",\"fileName\":\"sheet-ascii.png\",\"createdAt\":\"2026-12-24T00:00:00Z\",\"accessToken\":\"job-token\"}");
 
 		assertEquals("job-1", job.exportJobId());
 		assertEquals("@@\n@@", job.ascii());
 		assertEquals(2, job.width());
 		assertEquals(2, job.height());
 		assertEquals(Instant.parse("2026-12-24T00:00:00Z"), job.createdAt());
+		assertEquals("job-token", job.accessToken());
 	}
 
 	@Test

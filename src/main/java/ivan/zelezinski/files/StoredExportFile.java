@@ -7,5 +7,6 @@ public record StoredExportFile(
 		byte[] bytes,
 		String contentType,
 		String fileName,
-		Instant storedAt) {
+		Instant storedAt,
+		String accessToken) {
 }
