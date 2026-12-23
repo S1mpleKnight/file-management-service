@@ -11,12 +11,21 @@ public class ExportFileStore {
 
 	static final Duration TTL = Duration.ofMinutes(15);
 	static final int MAX_FILES = 32;
+	static final long MAX_STORED_BYTES = 128L * 1024 * 1024;
 
 	private final ConcurrentHashMap<String, StoredExportFile> files = new ConcurrentHashMap<>();
 
 	synchronized void put(StoredExportFile file) {
 		evictExpired();
-		if (!files.containsKey(file.exportJobId()) && files.size() >= MAX_FILES) {
+		StoredExportFile existing = files.get(file.exportJobId());
+		if (existing == null && files.size() >= MAX_FILES) {
+			throw new ExportStoreFullException();
+		}
+		long current = storedBytes();
+		if (existing != null) {
+			current -= fileBytes(existing);
+		}
+		if (current > MAX_STORED_BYTES - fileBytes(file)) {
 			throw new ExportStoreFullException();
 		}
 		files.put(file.exportJobId(), file);
@@ -24,7 +33,7 @@ public class ExportFileStore {
 
 	synchronized boolean canStore(String exportJobId) {
 		evictExpired();
-		return files.containsKey(exportJobId) || files.size() < MAX_FILES;
+		return files.containsKey(exportJobId) || (files.size() < MAX_FILES && storedBytes() < MAX_STORED_BYTES);
 	}
 
 	synchronized Optional<StoredExportFile> find(String exportJobId) {
@@ -39,6 +48,18 @@ public class ExportFileStore {
 	private void evictExpired() {
 		Instant cutoff = Instant.now().minus(TTL);
 		files.entrySet().removeIf(entry -> entry.getValue().storedAt().isBefore(cutoff));
+	}
+
+	private long storedBytes() {
+		long total = 0;
+		for (StoredExportFile file : files.values()) {
+			total += fileBytes(file);
+		}
+		return total;
+	}
+
+	private static int fileBytes(StoredExportFile file) {
+		return Optional.ofNullable(file).map(StoredExportFile::bytes).map(bytes -> bytes.length).orElse(0);
 	}
 
 }

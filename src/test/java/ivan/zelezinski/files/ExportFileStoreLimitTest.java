@@ -1,5 +1,6 @@
 package ivan.zelezinski.files;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,6 +32,32 @@ class ExportFileStoreLimitTest {
 					ExportStoreFullException.class,
 					() -> store.put(new StoredExportFile(extraId, new byte[] {1}, "image/png", "sheet.png", Instant.now())));
 			assertTrue(store.find(storedIds.getFirst()).isPresent());
+		} finally {
+			Instant expired = Instant.now().minus(ExportFileStore.TTL).minusSeconds(1);
+			for (String id : storedIds) {
+				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", expired));
+			}
+			store.find(storedIds.getFirst());
+		}
+	}
+
+	@Test
+	void storeRejectsFilesAboveTotalBytesCap() {
+		List<String> storedIds = new ArrayList<>();
+		byte[] halfCap = new byte[(int) (ExportFileStore.MAX_STORED_BYTES / 2)];
+		try {
+			String firstId = UUID.randomUUID().toString();
+			String secondId = UUID.randomUUID().toString();
+			storedIds.add(firstId);
+			storedIds.add(secondId);
+			store.put(new StoredExportFile(firstId, halfCap, "image/bmp", "sheet.bmp", Instant.now()));
+			store.put(new StoredExportFile(secondId, halfCap, "image/bmp", "sheet.bmp", Instant.now()));
+			assertFalse(store.canStore(UUID.randomUUID().toString()));
+			String extraId = UUID.randomUUID().toString();
+			assertThrows(
+					ExportStoreFullException.class,
+					() -> store.put(new StoredExportFile(extraId, new byte[] {1}, "image/png", "sheet.png", Instant.now())));
+			assertTrue(store.find(firstId).isPresent());
 		} finally {
 			Instant expired = Instant.now().minus(ExportFileStore.TTL).minusSeconds(1);
 			for (String id : storedIds) {
