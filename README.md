@@ -17,7 +17,8 @@ Kafka topic `ascii.export.jobs`, JSON value:
   "background": "dark",
   "algorithm": "brightness",
   "format": "png",
-  "fileName": "photo-ascii.png"
+  "fileName": "photo-ascii.png",
+  "accessToken": "…"
 }
 ```
 
@@ -41,7 +42,7 @@ Internal HTTP:
 
 `GET /internal/exports/{exportJobId}/file`
 
-Returns image bytes with `Content-Type` and `Content-Disposition: attachment` when the file is ready. Missing or expired files return 404 Problem Details. Files stay in memory for 15 minutes. The service rasterizes one export at a time and keeps at most 32 live files. A job that arrives when the store is full is published as `FAILED` with Problem Details status 409 and code `store-full`.
+Requires header `X-Job-Access-Token` with the `accessToken` from the Kafka export job. Returns image bytes with `Content-Type` and `Content-Disposition: attachment` when the file is ready. Missing or expired files, and requests with a missing or wrong token, return 404 Problem Details. Files stay in memory for 15 minutes. The service rasterizes one export at a time and keeps at most 32 live files. A job that arrives when the store is full is published as `FAILED` with Problem Details status 409 and code `store-full`.
 
 ## Run
 

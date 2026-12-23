@@ -59,9 +59,10 @@ class ExportJobKafkaTest {
 	@Test
 	void kafkaJobRasterizesAsciiSheetAndServesFile() throws Exception {
 		String jobId = UUID.randomUUID().toString();
+		String accessToken = "export-access-token";
 		String payload = """
-				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png"}
-				""".formatted(jobId);
+				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png","accessToken":"%s"}
+				""".formatted(jobId, accessToken);
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
 			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
@@ -72,7 +73,7 @@ class ExportJobKafkaTest {
 			assertEquals("image/png", result.get("contentType"));
 			assertEquals("sheet-ascii.png", result.get("fileName"));
 
-			MvcResult file = awaitFile(jobId);
+			MvcResult file = awaitFile(jobId, accessToken);
 			assertEquals("image/png", file.getResponse().getContentType());
 			assertEquals(
 					"attachment; filename=\"sheet-ascii.png\"",
@@ -88,16 +89,16 @@ class ExportJobKafkaTest {
 		String keptId = UUID.randomUUID().toString();
 		List<String> storedIds = new ArrayList<>();
 		storedIds.add(keptId);
-		store.put(new StoredExportFile(keptId, new byte[] {1, 2, 3}, "image/png", "kept.png", Instant.now()));
+		store.put(new StoredExportFile(keptId, new byte[] {1, 2, 3}, "image/png", "kept.png", Instant.now(), "kept-token"));
 		for (int i = 1; i < ExportFileStore.MAX_FILES; i++) {
 			String id = UUID.randomUUID().toString();
 			storedIds.add(id);
-			store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", Instant.now()));
+			store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", Instant.now(), "token"));
 		}
 
 		String jobId = UUID.randomUUID().toString();
 		String payload = """
-				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png"}
+				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png","accessToken":"job-token"}
 				""".formatted(jobId);
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
@@ -112,14 +113,14 @@ class ExportJobKafkaTest {
 			assertEquals("Store full", problem.get("title"));
 			assertEquals(409, ((Number) problem.get("status")).intValue());
 
-			mockMvc.perform(get("/internal/exports/" + keptId + "/file"))
+			mockMvc.perform(get("/internal/exports/" + keptId + "/file").header(JobAccessTokens.HEADER, "kept-token"))
 					.andExpect(status().isOk());
-			mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
+			mockMvc.perform(get("/internal/exports/" + jobId + "/file").header(JobAccessTokens.HEADER, "job-token"))
 					.andExpect(status().isNotFound());
 		} finally {
 			Instant expired = Instant.now().minus(ExportFileStore.TTL).minusSeconds(1);
 			for (String id : storedIds) {
-				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", expired));
+				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", expired, "token"));
 			}
 			store.find(keptId);
 		}
@@ -129,7 +130,7 @@ class ExportJobKafkaTest {
 	void invalidFormatPublishesFailedResult() throws Exception {
 		String jobId = UUID.randomUUID().toString();
 		String payload = """
-				{"exportJobId":"%s","ascii":"@@","width":2,"height":1,"background":"dark","algorithm":"brightness","format":"heic","fileName":"sheet-ascii.heic"}
+				{"exportJobId":"%s","ascii":"@@","width":2,"height":1,"background":"dark","algorithm":"brightness","format":"heic","fileName":"sheet-ascii.heic","accessToken":"job-token"}
 				""".formatted(jobId);
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
@@ -144,7 +145,7 @@ class ExportJobKafkaTest {
 			assertEquals("Invalid export job", problem.get("title"));
 			assertEquals(400, ((Number) problem.get("status")).intValue());
 
-			mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
+			mockMvc.perform(get("/internal/exports/" + jobId + "/file").header(JobAccessTokens.HEADER, "job-token"))
 					.andExpect(status().isNotFound());
 		}
 	}
@@ -170,14 +171,16 @@ class ExportJobKafkaTest {
 		throw new AssertionError("No export result for " + jobId);
 	}
 
-	private MvcResult awaitFile(String jobId) throws Exception {
+	private MvcResult awaitFile(String jobId, String accessToken) throws Exception {
 		Instant deadline = Instant.now().plus(Duration.ofSeconds(20));
 		MvcResult last = null;
 		while (Instant.now().isBefore(deadline)) {
-			last = mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
+			last = mockMvc.perform(get("/internal/exports/" + jobId + "/file")
+							.header(JobAccessTokens.HEADER, accessToken))
 					.andReturn();
 			if (last.getResponse().getStatus() == 200) {
-				mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
+				mockMvc.perform(get("/internal/exports/" + jobId + "/file")
+								.header(JobAccessTokens.HEADER, accessToken))
 						.andExpect(status().isOk())
 						.andExpect(content().contentType("image/png"))
 						.andExpect(header().string(

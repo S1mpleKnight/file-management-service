@@ -32,8 +32,12 @@ public class ExportFileStore {
 		return Optional.ofNullable(files.get(exportJobId));
 	}
 
-	StoredExportFile require(String exportJobId) {
-		return find(exportJobId).orElseThrow(ExportFileNotFoundException::new);
+	StoredExportFile require(String exportJobId, String accessToken) {
+		StoredExportFile stored = find(exportJobId).orElseThrow(ExportFileNotFoundException::new);
+		if (!JobAccessTokens.matches(stored.accessToken(), accessToken)) {
+			throw new ExportFileNotFoundException();
+		}
+		return stored;
 	}
 
 	private void evictExpired() {

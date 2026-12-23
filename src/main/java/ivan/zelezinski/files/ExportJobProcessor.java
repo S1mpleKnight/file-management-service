@@ -77,7 +77,8 @@ public class ExportJobProcessor {
 		BufferedImage raster = rasterizer.render(job.ascii(), job.width(), job.height(), background, algorithm);
 		byte[] bytes = writer.write(raster, format);
 		String fileName = fileName(job.fileName(), format);
-		store.put(new StoredExportFile(job.exportJobId(), bytes, format.mediaType(), fileName, Instant.now()));
+		store.put(new StoredExportFile(
+				job.exportJobId(), bytes, format.mediaType(), fileName, Instant.now(), job.accessToken()));
 		publish(new ExportJobResult(
 				job.exportJobId(),
 				ExportStatus.SUCCEEDED.name(),
@@ -88,6 +89,10 @@ public class ExportJobProcessor {
 
 	private static void validate(ExportJob job) {
 		if (job.ascii() == null || job.width() < 1 || job.height() < 1) {
+			throw new InvalidExportJobException("invalid-export-job");
+		}
+		String accessToken = Optional.ofNullable(job.accessToken()).orElse("");
+		if (accessToken.isBlank()) {
 			throw new InvalidExportJobException("invalid-export-job");
 		}
 	}

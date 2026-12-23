@@ -24,17 +24,18 @@ class ExportFileStoreLimitTest {
 			for (int i = 0; i < ExportFileStore.MAX_FILES; i++) {
 				String id = UUID.randomUUID().toString();
 				storedIds.add(id);
-				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", Instant.now()));
+				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", Instant.now(), "token"));
 			}
 			String extraId = UUID.randomUUID().toString();
 			assertThrows(
 					ExportStoreFullException.class,
-					() -> store.put(new StoredExportFile(extraId, new byte[] {1}, "image/png", "sheet.png", Instant.now())));
+					() -> store.put(new StoredExportFile(
+							extraId, new byte[] {1}, "image/png", "sheet.png", Instant.now(), "token")));
 			assertTrue(store.find(storedIds.getFirst()).isPresent());
 		} finally {
 			Instant expired = Instant.now().minus(ExportFileStore.TTL).minusSeconds(1);
 			for (String id : storedIds) {
-				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", expired));
+				store.put(new StoredExportFile(id, new byte[] {1}, "image/png", "sheet.png", expired, "token"));
 			}
 			store.find(storedIds.getFirst());
 		}
