@@ -159,6 +159,29 @@ class ExportJobKafkaTest {
 	}
 
 	@Test
+	void unreadableJobJsonPublishesFailedResult() throws Exception {
+		String jobId = UUID.randomUUID().toString();
+		String payload = "{\"exportJobId\":\"" + jobId + "\",\"ascii\":\"@@\"";
+
+		try (Consumer<String, String> consumer = resultsConsumer()) {
+			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
+			sendSignedJob(jobId, payload);
+
+			Map<String, Object> result = awaitResult(consumer, jobId);
+			assertEquals("FAILED", result.get("status"));
+			assertNotNull(result.get("problem"));
+			@SuppressWarnings("unchecked")
+			Map<String, Object> problem = (Map<String, Object>) result.get("problem");
+			assertEquals("Invalid export job", problem.get("title"));
+			assertEquals(400, ((Number) problem.get("status")).intValue());
+
+			mockMvc.perform(get("/internal/exports/" + jobId + "/file")
+							.header(InternalTokenInterceptor.HEADER, ExportFileApiTest.TOKEN))
+					.andExpect(status().isNotFound());
+		}
+	}
+
+	@Test
 	void invalidFormatPublishesFailedResult() throws Exception {
 		String jobId = UUID.randomUUID().toString();
 		String payload = jobPayload(jobId, "heic", "sheet-ascii.heic", Instant.now());

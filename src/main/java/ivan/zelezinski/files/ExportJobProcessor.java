@@ -44,6 +44,11 @@ public class ExportJobProcessor {
 		try {
 			job = exportJson.readJob(payload);
 		} catch (InvalidExportJobException ex) {
+			String exportJobId = exportJson.readExportJobId(payload).orElse(null);
+			if (exportJobId == null || exportJobId.isBlank()) {
+				return;
+			}
+			publishFailure(exportJobId, null, ex.getCode(), HttpStatus.BAD_REQUEST.value());
 			return;
 		}
 		String exportJobId = Optional.ofNullable(job).map(ExportJob::exportJobId).orElse(null);

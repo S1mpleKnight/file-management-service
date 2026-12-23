@@ -33,4 +33,18 @@ class ExportJsonTest {
 		assertEquals("2026-12-24T00:00:00Z", job.createdAt().toString());
 	}
 
+	@Test
+	void readsExportJobIdFromTruncatedJson() {
+		assertEquals(
+				"job-1",
+				exportJson.readExportJobId("{\"exportJobId\":\"job-1\",\"ascii\":\"@@\"").orElseThrow());
+	}
+
+	@Test
+	void readsExportJobIdWhenJobFieldsHaveWrongTypes() {
+		assertEquals(
+				"job-1",
+				exportJson.readExportJobId("{\"exportJobId\":\"job-1\",\"width\":\"nope\"}").orElseThrow());
+	}
+
 }
