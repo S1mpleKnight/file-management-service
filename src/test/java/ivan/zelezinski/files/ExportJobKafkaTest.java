@@ -184,7 +184,9 @@ class ExportJobKafkaTest {
 	@Test
 	void invalidFormatPublishesFailedResult() throws Exception {
 		String jobId = UUID.randomUUID().toString();
-		String payload = jobPayload(jobId, "heic", "sheet-ascii.heic", Instant.now());
+		String payload = """
+				{"exportJobId":"%s","ascii":"%s","width":20,"height":1,"background":"dark","algorithm":"brightness","format":"heic","fileName":"sheet-ascii.heic","createdAt":"%s"}
+				""".formatted(jobId, asciiSheet(20, 1), Instant.now());
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
 			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
@@ -303,8 +305,20 @@ class ExportJobKafkaTest {
 
 	private static String jobPayload(String jobId, String format, String fileName, Instant createdAt) {
 		return """
-				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"%s","fileName":"%s","createdAt":"%s"}
-				""".formatted(jobId, format, fileName, createdAt);
+				{"exportJobId":"%s","ascii":"%s","width":20,"height":2,"background":"dark","algorithm":"brightness","format":"%s","fileName":"%s","createdAt":"%s"}
+				""".formatted(jobId, asciiSheet(20, 2), format, fileName, createdAt);
+	}
+
+	private static String asciiSheet(int width, int height) {
+		String line = "@".repeat(width);
+		StringBuilder ascii = new StringBuilder();
+		for (int row = 0; row < height; row++) {
+			if (row > 0) {
+				ascii.append("\\n");
+			}
+			ascii.append(line);
+		}
+		return ascii.toString();
 	}
 
 }
