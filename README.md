@@ -17,11 +17,12 @@ Kafka topic `ascii.export.jobs`, JSON value:
   "background": "dark",
   "algorithm": "brightness",
   "format": "png",
-  "fileName": "photo-ascii.png"
+  "fileName": "photo-ascii.png",
+  "createdAt": "2026-12-24T00:00:00Z"
 }
 ```
 
-`background` is `dark` or `light`. `algorithm` is `brightness` or `braille`. `format` is `jpeg`, `png`, `gif`, `bmp`, `tiff`, or `webp`.
+`background` is `dark` or `light`. `algorithm` is `brightness` or `braille`. `format` is `jpeg`, `png`, `gif`, `bmp`, `tiff`, or `webp`. `createdAt` is the converter job timestamp in ISO-8601. A job with a missing `createdAt`, or with `createdAt` older than 15 minutes, is skipped and does not occupy the file store. Kafka topics keep records for 30 minutes.
 
 Kafka topic `ascii.export.results`, JSON value:
 

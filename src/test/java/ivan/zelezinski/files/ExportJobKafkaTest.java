@@ -59,9 +59,7 @@ class ExportJobKafkaTest {
 	@Test
 	void kafkaJobRasterizesAsciiSheetAndServesFile() throws Exception {
 		String jobId = UUID.randomUUID().toString();
-		String payload = """
-				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png"}
-				""".formatted(jobId);
+		String payload = jobPayload(jobId, "png", "sheet-ascii.png", Instant.now());
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
 			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
@@ -96,9 +94,7 @@ class ExportJobKafkaTest {
 		}
 
 		String jobId = UUID.randomUUID().toString();
-		String payload = """
-				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png"}
-				""".formatted(jobId);
+		String payload = jobPayload(jobId, "png", "sheet-ascii.png", Instant.now());
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
 			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
@@ -126,11 +122,37 @@ class ExportJobKafkaTest {
 	}
 
 	@Test
+	void expiredExportJobIsSkippedAndDoesNotStoreFile() throws Exception {
+		String expiredId = UUID.randomUUID().toString();
+		String liveId = UUID.randomUUID().toString();
+		Instant expiredAt = Instant.now().minus(ExportFileStore.TTL).minusSeconds(1);
+
+		try (Consumer<String, String> consumer = resultsConsumer()) {
+			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
+			kafkaTemplate.send("ascii.export.jobs", expiredId, jobPayload(expiredId, "png", "sheet-ascii.png", expiredAt))
+					.get();
+			kafkaTemplate.send("ascii.export.jobs", liveId, jobPayload(liveId, "png", "sheet-ascii.png", Instant.now()))
+					.get();
+
+			Map<String, Object> result = awaitResult(consumer, liveId);
+			assertEquals("SUCCEEDED", result.get("status"));
+			assertEquals(liveId, result.get("exportJobId"));
+
+			mockMvc.perform(get("/internal/exports/" + liveId + "/file"))
+					.andExpect(status().isOk());
+			mockMvc.perform(get("/internal/exports/" + expiredId + "/file"))
+					.andExpect(status().isNotFound());
+			assertTrue(store.find(expiredId).isEmpty());
+		} finally {
+			store.put(new StoredExportFile(liveId, new byte[] {1}, "image/png", "sheet.png", expiredAt));
+			store.find(liveId);
+		}
+	}
+
+	@Test
 	void invalidFormatPublishesFailedResult() throws Exception {
 		String jobId = UUID.randomUUID().toString();
-		String payload = """
-				{"exportJobId":"%s","ascii":"@@","width":2,"height":1,"background":"dark","algorithm":"brightness","format":"heic","fileName":"sheet-ascii.heic"}
-				""".formatted(jobId);
+		String payload = jobPayload(jobId, "heic", "sheet-ascii.heic", Instant.now());
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
 			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
@@ -192,6 +214,12 @@ class ExportJobKafkaTest {
 
 	private static boolean payloadHasJobId(String payload, String jobId) {
 		return payload != null && payload.contains("\"exportJobId\":\"" + jobId + "\"");
+	}
+
+	private static String jobPayload(String jobId, String format, String fileName, Instant createdAt) {
+		return """
+				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"%s","fileName":"%s","createdAt":"%s"}
+				""".formatted(jobId, format, fileName, createdAt);
 	}
 
 }
