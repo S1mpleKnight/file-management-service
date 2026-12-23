@@ -57,6 +57,20 @@ class ExportJobKafkaTest {
 	private ExportFileStore store;
 
 	@Test
+	void healthReturnsOkAfterExportListenerJoins() throws Exception {
+		Instant deadline = Instant.now().plus(Duration.ofSeconds(20));
+		while (Instant.now().isBefore(deadline)) {
+			MvcResult health = mockMvc.perform(get("/health")).andReturn();
+			if (health.getResponse().getStatus() == 200) {
+				mockMvc.perform(get("/health")).andExpect(status().isOk());
+				return;
+			}
+			Thread.sleep(50);
+		}
+		throw new AssertionError("Export listener did not become ready");
+	}
+
+	@Test
 	void kafkaJobRasterizesAsciiSheetAndServesFile() throws Exception {
 		String jobId = UUID.randomUUID().toString();
 		String payload = """

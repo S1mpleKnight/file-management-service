@@ -39,6 +39,10 @@ Kafka topic `ascii.export.results`, JSON value:
 
 Internal HTTP:
 
+`GET /health`
+
+Returns 200 when the export Kafka listener is running and has joined its topic assignment. Returns 503 while the listener is stopped or still joining.
+
 `GET /internal/exports/{exportJobId}/file`
 
 Returns image bytes with `Content-Type` and `Content-Disposition: attachment` when the file is ready. Missing or expired files return 404 Problem Details. Files stay in memory for 15 minutes. The service rasterizes one export at a time and keeps at most 32 live files. A job that arrives when the store is full is published as `FAILED` with Problem Details status 409 and code `store-full`.
