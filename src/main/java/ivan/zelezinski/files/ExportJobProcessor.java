@@ -50,7 +50,7 @@ public class ExportJobProcessor {
 		if (exportJobId == null || exportJobId.isBlank()) {
 			return;
 		}
-		if (store.find(exportJobId).isPresent()) {
+		if (store.find(exportJobId).isPresent() || expired(job.createdAt())) {
 			return;
 		}
 		try {
@@ -93,6 +93,10 @@ public class ExportJobProcessor {
 		if (job.ascii() == null || job.width() < 1 || job.height() < 1) {
 			throw new InvalidExportJobException("invalid-export-job");
 		}
+	}
+
+	private static boolean expired(Instant createdAt) {
+		return createdAt == null || createdAt.isBefore(Instant.now().minus(ExportFileStore.TTL));
 	}
 
 	private static String fileName(String requested, ExportFormat format) {
