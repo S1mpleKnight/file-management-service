@@ -60,8 +60,8 @@ class ExportJobKafkaTest {
 	void kafkaJobRasterizesAsciiSheetAndServesFile() throws Exception {
 		String jobId = UUID.randomUUID().toString();
 		String payload = """
-				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png"}
-				""".formatted(jobId);
+				{"exportJobId":"%s","ascii":"%s","width":20,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png"}
+				""".formatted(jobId, asciiSheet(20, 2));
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
 			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
@@ -97,8 +97,8 @@ class ExportJobKafkaTest {
 
 		String jobId = UUID.randomUUID().toString();
 		String payload = """
-				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png"}
-				""".formatted(jobId);
+				{"exportJobId":"%s","ascii":"%s","width":20,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png"}
+				""".formatted(jobId, asciiSheet(20, 2));
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
 			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
@@ -129,8 +129,8 @@ class ExportJobKafkaTest {
 	void invalidFormatPublishesFailedResult() throws Exception {
 		String jobId = UUID.randomUUID().toString();
 		String payload = """
-				{"exportJobId":"%s","ascii":"@@","width":2,"height":1,"background":"dark","algorithm":"brightness","format":"heic","fileName":"sheet-ascii.heic"}
-				""".formatted(jobId);
+				{"exportJobId":"%s","ascii":"%s","width":20,"height":1,"background":"dark","algorithm":"brightness","format":"heic","fileName":"sheet-ascii.heic"}
+				""".formatted(jobId, asciiSheet(20, 1));
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
 			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
@@ -192,6 +192,18 @@ class ExportJobKafkaTest {
 
 	private static boolean payloadHasJobId(String payload, String jobId) {
 		return payload != null && payload.contains("\"exportJobId\":\"" + jobId + "\"");
+	}
+
+	private static String asciiSheet(int width, int height) {
+		String line = "@".repeat(width);
+		StringBuilder ascii = new StringBuilder();
+		for (int row = 0; row < height; row++) {
+			if (row > 0) {
+				ascii.append("\\n");
+			}
+			ascii.append(line);
+		}
+		return ascii.toString();
 	}
 
 }

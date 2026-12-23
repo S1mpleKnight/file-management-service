@@ -87,9 +87,7 @@ public class ExportJobProcessor {
 	}
 
 	private static void validate(ExportJob job) {
-		if (job.ascii() == null || job.width() < 1 || job.height() < 1) {
-			throw new InvalidExportJobException("invalid-export-job");
-		}
+		SheetLimits.requireValid(job.ascii(), job.width(), job.height());
 	}
 
 	private static String fileName(String requested, ExportFormat format) {
