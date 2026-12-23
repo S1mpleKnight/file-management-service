@@ -4,6 +4,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,6 +28,12 @@ public class ExportFileController {
 				.header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
 				.contentType(MediaType.parseMediaType(stored.contentType()))
 				.body(stored.bytes());
+	}
+
+	@DeleteMapping("/internal/exports/{exportJobId}")
+	public ResponseEntity<Void> delete(@PathVariable String exportJobId) {
+		store.remove(exportJobId);
+		return ResponseEntity.noContent().build();
 	}
 
 }

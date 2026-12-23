@@ -23,4 +23,12 @@ class ExportJsonTest {
 		assertEquals(2, job.height());
 	}
 
+	@Test
+	void readsCreatedAtWhenPresent() {
+		ExportJob job = exportJson.readJob(
+				"{\"exportJobId\":\"job-1\",\"ascii\":\"@@\",\"width\":2,\"height\":1,\"background\":\"dark\",\"algorithm\":\"brightness\",\"format\":\"png\",\"fileName\":\"sheet-ascii.png\",\"createdAt\":\"2026-12-24T00:00:00Z\"}");
+
+		assertEquals("2026-12-24T00:00:00Z", job.createdAt().toString());
+	}
+
 }

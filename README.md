@@ -17,7 +17,8 @@ Kafka topic `ascii.export.jobs`, JSON value:
   "background": "dark",
   "algorithm": "brightness",
   "format": "png",
-  "fileName": "photo-ascii.png"
+  "fileName": "photo-ascii.png",
+  "createdAt": "2026-12-24T00:00:00Z"
 }
 ```
 
@@ -41,7 +42,13 @@ Internal HTTP:
 
 `GET /internal/exports/{exportJobId}/file`
 
-Returns image bytes with `Content-Type` and `Content-Disposition: attachment` when the file is ready. Missing or expired files return 404 Problem Details. Files stay in memory for 15 minutes. The service rasterizes one export at a time and keeps at most 32 live files. A job that arrives when the store is full is published as `FAILED` with Problem Details status 409 and code `store-full`.
+Returns image bytes with `Content-Type` and `Content-Disposition: attachment` when the file is ready. Missing or expired files return 404 Problem Details.
+
+`DELETE /internal/exports/{exportJobId}`
+
+Removes the stored file if it is present. The converter calls this when its export job expires. Missing ids still return 204.
+
+Files stay in memory for 15 minutes from the converter job `createdAt` when that field is present, otherwise from store time. The service rasterizes one export at a time and keeps at most 32 live files. A job that arrives when the store is full is published as `FAILED` with Problem Details status 409 and code `store-full`.
 
 ## Run
 
