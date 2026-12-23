@@ -1,9 +1,11 @@
 package ivan.zelezinski.files;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,6 +20,9 @@ class ExportFileApiTest {
 
 	@Autowired
 	private MockMvc mockMvc;
+
+	@Autowired
+	private ExportFileStore store;
 
 	@Test
 	void missingExportReturnsProblemDetails() throws Exception {
@@ -45,6 +50,32 @@ class ExportFileApiTest {
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.title").value("Unauthorized"))
 				.andExpect(jsonPath("$.detail").value("The internal token is missing or invalid."));
+	}
+
+	@Test
+	void deleteRemovesStoredFile() throws Exception {
+		store.put(new StoredExportFile("job-delete", new byte[] {1, 2, 3}, "image/png", "sheet.png", Instant.now()));
+		mockMvc.perform(get("/internal/exports/job-delete/file")
+						.header(InternalTokenInterceptor.HEADER, TOKEN))
+				.andExpect(status().isOk());
+		mockMvc.perform(delete("/internal/exports/job-delete")
+						.header(InternalTokenInterceptor.HEADER, TOKEN))
+				.andExpect(status().isNoContent());
+		mockMvc.perform(get("/internal/exports/job-delete/file")
+						.header("Accept-Language", "en")
+						.header(InternalTokenInterceptor.HEADER, TOKEN))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.title").value("Export not found"));
+		mockMvc.perform(delete("/internal/exports/missing-job")
+						.header(InternalTokenInterceptor.HEADER, TOKEN))
+				.andExpect(status().isNoContent());
+	}
+
+	@Test
+	void deleteWithoutInternalTokenReturnsUnauthorized() throws Exception {
+		mockMvc.perform(delete("/internal/exports/missing-job").header("Accept-Language", "en"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.title").value("Unauthorized"));
 	}
 
 }

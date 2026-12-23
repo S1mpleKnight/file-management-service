@@ -44,7 +44,13 @@ Internal HTTP:
 
 The converter must send header `X-Internal-Token` with the same secret as `FILE_MANAGEMENT_INTERNAL_TOKEN`. Missing, blank, or wrong tokens return 401 Problem Details. An unset secret rejects every `/internal/**` request.
 
-Returns image bytes with `Content-Type` and `Content-Disposition: attachment` when the file is ready. Missing or expired files return 404 Problem Details. Files stay in memory for 15 minutes. The service rasterizes one export at a time and keeps at most 32 live files and 128 MiB of stored file bytes. A job that arrives when the store is full is published as `FAILED` with Problem Details status 409 and code `store-full`. A job whose `exportJobId` is already stored is ignored and does not replace the file.
+Returns image bytes with `Content-Type` and `Content-Disposition: attachment` when the file is ready. Missing or expired files return 404 Problem Details.
+
+`DELETE /internal/exports/{exportJobId}`
+
+Removes the stored file if it is present. The converter calls this when its export job expires. Missing ids still return 204. The same `X-Internal-Token` header is required.
+
+Files stay in memory for 15 minutes from the converter job `createdAt`. The service rasterizes one export at a time and keeps at most 32 live files and 128 MiB of stored file bytes. A job that arrives when the store is full is published as `FAILED` with Problem Details status 409 and code `store-full`. A job whose `exportJobId` is already stored is ignored and does not replace the file.
 
 ## Run
 

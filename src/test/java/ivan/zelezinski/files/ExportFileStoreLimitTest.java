@@ -32,6 +32,10 @@ class ExportFileStoreLimitTest {
 					ExportStoreFullException.class,
 					() -> store.put(new StoredExportFile(extraId, new byte[] {1}, "image/png", "sheet.png", Instant.now())));
 			assertTrue(store.find(storedIds.getFirst()).isPresent());
+			store.remove(storedIds.getFirst());
+			store.put(new StoredExportFile(extraId, new byte[] {1}, "image/png", "sheet.png", Instant.now()));
+			assertTrue(store.find(extraId).isPresent());
+			store.remove(extraId);
 		} finally {
 			Instant expired = Instant.now().minus(ExportFileStore.TTL).minusSeconds(1);
 			for (String id : storedIds) {

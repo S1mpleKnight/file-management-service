@@ -49,6 +49,10 @@ public class ExportFileStore {
 		return find(exportJobId).orElseThrow(ExportFileNotFoundException::new);
 	}
 
+	synchronized void remove(String exportJobId) {
+		files.remove(exportJobId);
+	}
+
 	private void evictExpired() {
 		Instant cutoff = Instant.now().minus(TTL);
 		files.entrySet().removeIf(entry -> entry.getValue().storedAt().isBefore(cutoff));

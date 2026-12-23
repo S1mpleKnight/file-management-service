@@ -80,7 +80,8 @@ public class ExportJobProcessor {
 		BufferedImage raster = rasterizer.render(job.ascii(), job.width(), job.height(), background, algorithm);
 		byte[] bytes = writer.write(raster, format);
 		String fileName = fileName(job.fileName(), format);
-		store.put(new StoredExportFile(job.exportJobId(), bytes, format.mediaType(), fileName, Instant.now()));
+		Instant storedAt = Optional.ofNullable(job.createdAt()).orElseGet(Instant::now);
+		store.put(new StoredExportFile(job.exportJobId(), bytes, format.mediaType(), fileName, storedAt));
 		publish(new ExportJobResult(
 				job.exportJobId(),
 				ExportStatus.SUCCEEDED.name(),

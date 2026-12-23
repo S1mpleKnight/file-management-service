@@ -138,18 +138,18 @@ class ExportJobKafkaTest {
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
 			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
-			kafkaTemplate.send("ascii.export.jobs", expiredId, jobPayload(expiredId, "png", "sheet-ascii.png", expiredAt))
-					.get();
-			kafkaTemplate.send("ascii.export.jobs", liveId, jobPayload(liveId, "png", "sheet-ascii.png", Instant.now()))
-					.get();
+			sendSignedJob(expiredId, jobPayload(expiredId, "png", "sheet-ascii.png", expiredAt));
+			sendSignedJob(liveId, jobPayload(liveId, "png", "sheet-ascii.png", Instant.now()));
 
 			Map<String, Object> result = awaitResult(consumer, liveId);
 			assertEquals("SUCCEEDED", result.get("status"));
 			assertEquals(liveId, result.get("exportJobId"));
 
-			mockMvc.perform(get("/internal/exports/" + liveId + "/file"))
+			mockMvc.perform(get("/internal/exports/" + liveId + "/file")
+							.header(InternalTokenInterceptor.HEADER, ExportFileApiTest.TOKEN))
 					.andExpect(status().isOk());
-			mockMvc.perform(get("/internal/exports/" + expiredId + "/file"))
+			mockMvc.perform(get("/internal/exports/" + expiredId + "/file")
+							.header(InternalTokenInterceptor.HEADER, ExportFileApiTest.TOKEN))
 					.andExpect(status().isNotFound());
 			assertTrue(store.find(expiredId).isEmpty());
 		} finally {
@@ -184,14 +184,13 @@ class ExportJobKafkaTest {
 	@Test
 	void unsignedKafkaJobIsIgnored() throws Exception {
 		String jobId = UUID.randomUUID().toString();
-		String payload = """
-				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png"}
-				""".formatted(jobId);
+		String payload = jobPayload(jobId, "png", "sheet-ascii.png", Instant.now());
 
 		kafkaTemplate.send("ascii.export.jobs", jobId, payload).get();
 		Thread.sleep(1500);
 
-		mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
+		mockMvc.perform(get("/internal/exports/" + jobId + "/file")
+						.header(InternalTokenInterceptor.HEADER, ExportFileApiTest.TOKEN))
 				.andExpect(status().isNotFound());
 		assertTrue(store.find(jobId).isEmpty());
 	}
@@ -201,15 +200,14 @@ class ExportJobKafkaTest {
 		String jobId = UUID.randomUUID().toString();
 		byte[] kept = new byte[] {9, 8, 7};
 		store.put(new StoredExportFile(jobId, kept, "image/png", "kept.png", Instant.now()));
-		String payload = """
-				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png"}
-				""".formatted(jobId);
+		String payload = jobPayload(jobId, "png", "sheet-ascii.png", Instant.now());
 
 		try {
 			sendSignedJob(jobId, payload);
 			Thread.sleep(1500);
 
-			MvcResult file = mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
+			MvcResult file = mockMvc.perform(get("/internal/exports/" + jobId + "/file")
+							.header(InternalTokenInterceptor.HEADER, ExportFileApiTest.TOKEN))
 					.andExpect(status().isOk())
 					.andReturn();
 			assertArrayEquals(kept, file.getResponse().getContentAsByteArray());
