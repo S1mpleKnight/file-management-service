@@ -1,5 +1,6 @@
 package ivan.zelezinski.files;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,16 +9,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +49,7 @@ import org.springframework.test.web.servlet.MvcResult;
 class ExportJobKafkaTest {
 
 	private static final JsonParser JSON = JsonParserFactory.getJsonParser();
+	private static final String HMAC_SECRET = "test-export-hmac-secret-32bytes!!";
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -65,7 +72,7 @@ class ExportJobKafkaTest {
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
 			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
-			kafkaTemplate.send("ascii.export.jobs", jobId, payload).get();
+			sendSignedJob(jobId, payload);
 
 			Map<String, Object> result = awaitResult(consumer, jobId);
 			assertEquals("SUCCEEDED", result.get("status"));
@@ -102,7 +109,7 @@ class ExportJobKafkaTest {
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
 			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
-			kafkaTemplate.send("ascii.export.jobs", jobId, payload).get();
+			sendSignedJob(jobId, payload);
 
 			Map<String, Object> result = awaitResult(consumer, jobId);
 			assertEquals("FAILED", result.get("status"));
@@ -134,7 +141,7 @@ class ExportJobKafkaTest {
 
 		try (Consumer<String, String> consumer = resultsConsumer()) {
 			embeddedKafka.consumeFromAnEmbeddedTopic(consumer, "ascii.export.results");
-			kafkaTemplate.send("ascii.export.jobs", jobId, payload).get();
+			sendSignedJob(jobId, payload);
 
 			Map<String, Object> result = awaitResult(consumer, jobId);
 			assertEquals("FAILED", result.get("status"));
@@ -147,6 +154,58 @@ class ExportJobKafkaTest {
 			mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
 					.andExpect(status().isNotFound());
 		}
+	}
+
+	@Test
+	void unsignedKafkaJobIsIgnored() throws Exception {
+		String jobId = UUID.randomUUID().toString();
+		String payload = """
+				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png"}
+				""".formatted(jobId);
+
+		kafkaTemplate.send("ascii.export.jobs", jobId, payload).get();
+		Thread.sleep(1500);
+
+		mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
+				.andExpect(status().isNotFound());
+		assertTrue(store.find(jobId).isEmpty());
+	}
+
+	@Test
+	void signedKafkaJobDoesNotOverwriteExistingExport() throws Exception {
+		String jobId = UUID.randomUUID().toString();
+		byte[] kept = new byte[] {9, 8, 7};
+		store.put(new StoredExportFile(jobId, kept, "image/png", "kept.png", Instant.now()));
+		String payload = """
+				{"exportJobId":"%s","ascii":"@@\\n@@","width":2,"height":2,"background":"dark","algorithm":"brightness","format":"png","fileName":"sheet-ascii.png"}
+				""".formatted(jobId);
+
+		try {
+			sendSignedJob(jobId, payload);
+			Thread.sleep(1500);
+
+			MvcResult file = mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
+					.andExpect(status().isOk())
+					.andReturn();
+			assertArrayEquals(kept, file.getResponse().getContentAsByteArray());
+			assertEquals("kept.png", store.find(jobId).orElseThrow().fileName());
+		} finally {
+			Instant expired = Instant.now().minus(ExportFileStore.TTL).minusSeconds(1);
+			store.put(new StoredExportFile(jobId, kept, "image/png", "kept.png", expired));
+			store.find(jobId);
+		}
+	}
+
+	private void sendSignedJob(String jobId, String payload) throws Exception {
+		ProducerRecord<String, String> record = new ProducerRecord<>("ascii.export.jobs", jobId, payload);
+		record.headers().add(ExportJobHmac.HEADER, hmacHex(payload).getBytes(StandardCharsets.UTF_8));
+		kafkaTemplate.send(record).get();
+	}
+
+	private static String hmacHex(String payload) throws Exception {
+		Mac mac = Mac.getInstance("HmacSHA256");
+		mac.init(new SecretKeySpec(HMAC_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+		return HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
 	}
 
 	private Consumer<String, String> resultsConsumer() {

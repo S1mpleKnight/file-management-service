@@ -6,7 +6,7 @@ It does not convert images to ASCII. The neighboring `ascii-image-converter` pro
 
 ## Contract
 
-Kafka topic `ascii.export.jobs`, JSON value:
+Kafka topic `ascii.export.jobs`. The record must carry header `ascii-export-hmac` with the hex HMAC-SHA256 of the JSON value, keyed by `ASCII_EXPORT_HMAC_SECRET` (at least 32 characters). Records with a missing or wrong header are dropped. JSON value:
 
 ```json
 {
@@ -41,11 +41,11 @@ Internal HTTP:
 
 `GET /internal/exports/{exportJobId}/file`
 
-Returns image bytes with `Content-Type` and `Content-Disposition: attachment` when the file is ready. Missing or expired files return 404 Problem Details. Files stay in memory for 15 minutes. The service rasterizes one export at a time and keeps at most 32 live files. A job that arrives when the store is full is published as `FAILED` with Problem Details status 409 and code `store-full`.
+Returns image bytes with `Content-Type` and `Content-Disposition: attachment` when the file is ready. Missing or expired files return 404 Problem Details. Files stay in memory for 15 minutes. The service rasterizes one export at a time and keeps at most 32 live files. A job that arrives when the store is full is published as `FAILED` with Problem Details status 409 and code `store-full`. A job whose `exportJobId` is already stored is ignored and does not replace the file.
 
 ## Run
 
-Needs JDK 25 and Kafka at `localhost:9092`. The service listens on port **8081** so it does not collide with the converter on 8080.
+Needs JDK 25 and Kafka at `localhost:9092`. Set `ASCII_EXPORT_HMAC_SECRET` to the same secret the converter uses. The service listens on port **8081** so it does not collide with the converter on 8080.
 
 ```powershell
 .\gradlew.bat bootRun

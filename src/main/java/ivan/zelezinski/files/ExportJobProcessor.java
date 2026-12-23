@@ -50,6 +50,9 @@ public class ExportJobProcessor {
 		if (exportJobId == null || exportJobId.isBlank()) {
 			return;
 		}
+		if (store.find(exportJobId).isPresent()) {
+			return;
+		}
 		try {
 			if (!store.canStore(exportJobId)) {
 				publishFailure(exportJobId, job.fileName(), "store-full", HttpStatus.CONFLICT.value());
