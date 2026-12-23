@@ -14,15 +14,37 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class ExportFileApiTest {
 
+	static final String TOKEN = "test-internal-token";
+
 	@Autowired
 	private MockMvc mockMvc;
 
 	@Test
 	void missingExportReturnsProblemDetails() throws Exception {
-		mockMvc.perform(get("/internal/exports/missing-job/file").header("Accept-Language", "en"))
+		mockMvc.perform(get("/internal/exports/missing-job/file")
+						.header("Accept-Language", "en")
+						.header(InternalTokenInterceptor.HEADER, TOKEN))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.title").value("Export not found"))
 				.andExpect(jsonPath("$.detail").value("No export file exists for this id, or the file has expired."));
+	}
+
+	@Test
+	void missingInternalTokenReturnsUnauthorized() throws Exception {
+		mockMvc.perform(get("/internal/exports/missing-job/file").header("Accept-Language", "en"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.title").value("Unauthorized"))
+				.andExpect(jsonPath("$.detail").value("The internal token is missing or invalid."));
+	}
+
+	@Test
+	void wrongInternalTokenReturnsUnauthorized() throws Exception {
+		mockMvc.perform(get("/internal/exports/missing-job/file")
+						.header("Accept-Language", "en")
+						.header(InternalTokenInterceptor.HEADER, "wrong-token"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.title").value("Unauthorized"))
+				.andExpect(jsonPath("$.detail").value("The internal token is missing or invalid."));
 	}
 
 }

@@ -115,9 +115,11 @@ class ExportJobKafkaTest {
 			assertEquals("Store full", problem.get("title"));
 			assertEquals(409, ((Number) problem.get("status")).intValue());
 
-			mockMvc.perform(get("/internal/exports/" + keptId + "/file"))
+			mockMvc.perform(get("/internal/exports/" + keptId + "/file")
+							.header(InternalTokenInterceptor.HEADER, ExportFileApiTest.TOKEN))
 					.andExpect(status().isOk());
-			mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
+			mockMvc.perform(get("/internal/exports/" + jobId + "/file")
+							.header(InternalTokenInterceptor.HEADER, ExportFileApiTest.TOKEN))
 					.andExpect(status().isNotFound());
 		} finally {
 			Instant expired = Instant.now().minus(ExportFileStore.TTL).minusSeconds(1);
@@ -173,7 +175,8 @@ class ExportJobKafkaTest {
 			assertEquals("Invalid export job", problem.get("title"));
 			assertEquals(400, ((Number) problem.get("status")).intValue());
 
-			mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
+			mockMvc.perform(get("/internal/exports/" + jobId + "/file")
+							.header(InternalTokenInterceptor.HEADER, ExportFileApiTest.TOKEN))
 					.andExpect(status().isNotFound());
 		}
 	}
@@ -255,10 +258,12 @@ class ExportJobKafkaTest {
 		Instant deadline = Instant.now().plus(Duration.ofSeconds(20));
 		MvcResult last = null;
 		while (Instant.now().isBefore(deadline)) {
-			last = mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
+			last = mockMvc.perform(get("/internal/exports/" + jobId + "/file")
+							.header(InternalTokenInterceptor.HEADER, ExportFileApiTest.TOKEN))
 					.andReturn();
 			if (last.getResponse().getStatus() == 200) {
-				mockMvc.perform(get("/internal/exports/" + jobId + "/file"))
+				mockMvc.perform(get("/internal/exports/" + jobId + "/file")
+								.header(InternalTokenInterceptor.HEADER, ExportFileApiTest.TOKEN))
 						.andExpect(status().isOk())
 						.andExpect(content().contentType("image/png"))
 						.andExpect(header().string(

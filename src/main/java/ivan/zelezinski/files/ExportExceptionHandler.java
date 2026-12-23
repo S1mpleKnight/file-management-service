@@ -23,6 +23,11 @@ public class ExportExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem(HttpStatus.NOT_FOUND, "export-not-found", request);
 	}
 
+	@ExceptionHandler(InternalUnauthorizedException.class)
+	public ProblemDetail handleInternalUnauthorized(InternalUnauthorizedException ex, WebRequest request) {
+		return problem(HttpStatus.UNAUTHORIZED, "internal-unauthorized", request);
+	}
+
 	private ProblemDetail problem(HttpStatus status, String code, WebRequest request) {
 		Locale locale = request.getLocale();
 		ProblemDetail problem = ProblemDetail.forStatus(status);
